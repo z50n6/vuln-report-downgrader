@@ -1,138 +1,198 @@
 # vuln-report-downgrader
 
-把漏扫设备新版 zip-html 报告降级成旧版 zip-html 报告的开源转换器。纯标准库、离线、不联网。
+将漏洞扫描器 V6.0R04 系列**新版**（F04 及之后）导出的 zip-html 报告，降级为**旧版**（F03）
+zip-html 报告格式。转换产物可上传至仅接受旧格式的漏洞碰撞平台。
 
-## 版本口径（先确认你手上是哪一版）
+纯 Python 标准库实现，离线运行，不写入、不修改源报告。
 
-漏扫设备 V6.0R04 系列有两代 HTML 报告导出格式，本工具就是把 **F04+ 新格式** 换成 **F03 旧格式**：
+## 1. 支持的格式版本
 
-| 口径 | 版本 | 报告形态 | 判别特征 |
+| | 版本 | 报告形态 | 判别特征 |
 |---|---|---|---|
-| 旧版 | V6.0R04**F02/F03**（如 `V6.0R04F02.0005`） | 静态 zip html：`index.html` + `host/<ip>.html` + `vulnHtml/` + `reportfiles/`，表格已渲染成 HTML | 解压后 `index.html` 里**没有** `window.data`，主机页是纯标签 |
-| 新版 | V6.0R04**F04 及之后**（如 `V6.0R04F04SP08`、`V6.0R04F05SP05`） | 单页 SPA：`index.html` + `host/` + `assets/`，数据压在 `window.data = {...}` JSON 里，页面由 JS 渲染 | `index.html` 里 **有** `window.data = {`
+| 旧版（F03） | V6.0R04F02/F03，如 `V6.0R04F02.0005` | 静态 zip-html：`index.html` + `host/<ip>.html` + `vulnHtml/` + `reportfiles/`，所有表格已渲染为 HTML | `index.html` 中无 `window.data` |
+| 新版（F04+） | V6.0R04F04 及之后，如 `V6.0R04F04SP08`、`V6.0R04F05SP05` | 单页 SPA：`index.html` + `host/` + `assets/`，数据以内嵌 `window.data = {...}` JSON 承载，页面由 JS 渲染 | `index.html` 中存在 `window.data = {` |
 
-判断一句话：`grep -c "window.data" index.html` 为 0 是旧版、非 0 是新版。把旧版当输入喂给本脚本，
-会得到 `[转换失败] …未找到内嵌 JSON，可能不是新版本报告`。
-
-## 文件构成
-
-- `convert.py` — 转换器（Python 3.9+，只用标准库，不需要第三方包）
-- `verify.py` — 逐项比对器（拿转换产物跟同批旧报告对齐，出结论）
-- `assets/` — 旧版固定静态资源（`reportfiles/css|js|images`、`host/media`、页面头尾模板），
-  全部取自真实旧报告的字节，不重画、不改写
-
-## 一、用法
+判别命令：
 
 ```bash
-# 单份转换（输出目录可任意指定；不写 --out 时落在 ./out）
-python convert.py "新报告_html.zip" --out <输出目录>
-
-# 输出 <输出目录>/<报告名>/ 目录树 + <输出目录>/<报告名>_html.zip，两者内容一致
-# 自检（只解析、不写盘，用来确认新报告能被吃下去）
-python convert.py "新报告_html.zip" --check
-
-# 与同批旧报告逐项对齐（结论看最后一行：结构一致 / 仍有结构差异）
-python verify.py "旧报告_html.zip" "<输出目录>/<报告名>_html.zip"
+unzip -p report.zip index.html | grep -c "window.data"   # 0 = 旧版，非 0 = 新版
 ```
 
-- 输入支持 `.zip` 或**已解压目录**（目录里根级要有 `index.html`）
-- 原始报告只读，脚本不写、不改、不移动源文件
-- 失败一律带定位：`[转换失败] <文件> @ <环节>: <原因>`，例如
-  `[转换失败] <legacy-report>.zip:index.html @ 解析 window.data: 未找到内嵌 JSON，可能不是新版本报告`
-  —— 把旧报告当输入喂进去，得到的就是这条提示
+输入为旧版报告时，脚本返回 `[转换失败] ... @ 解析 window.data: 未找到内嵌 JSON，可能不是新版本报告`。
 
-## 二、新旧格式差异（全部来自实际报告，不是推测）
+## 2. 环境要求
 
-验证用真实样本（含客户信息，不入库）：同目标的一次旧版报告与一次新版报告各一份。
+- Python 3.9 及以上
+- 无第三方依赖
+- Windows / Linux / macOS 均可
 
-| # | 维度 | 旧版（平台可上传） | 新版 | 证据位置 |
-|---|---|---|---|---|
-| 1 | zip 顶层 | `index.html` + `host/` + `vulnHtml/` + `reportfiles/` | `index.html` + `host/` + `assets/` | 两者 `namelist()` 顶层目录 |
-| 2 | 静态资源 | `reportfiles/css`(16) `reportfiles/js`(17) `reportfiles/images`(50) `host/media`(75) | 单目录 `assets/` | 条目分布 |
-| 3 | 漏洞详情页 | 每条漏洞一个 `vulnHtml/<scan_vuls_id>.html`（样本 62 个），每页 24 个标签 | **不存在**，详情内联在主机页 JSON 里 | `vulnHtml/*.html` 有无 |
-| 4 | 数据承载方式 | 纯 HTML：所有数值渲染在 `td`/`th` 文本里 | `index.html` 与每个 `host/*.html` 各自内嵌一段 `window.data` JSON（函数式分块：`get_report_host_vuln_info_data`、`get_report_host_vuln_detail_data` …） | 新 `host/*.html` 里 `"func": "get_report_host_vuln_info_data"` |
-| 5 | 页面导航 | `index.html` 一页到底：`1.x / 2.x / 3.x / 4.1 / 6`，`report_h report_h2/h3` 锚点 `#title00/#title01/...` | 同一套章节名，但只渲染「趋势/分布」图，明细靠 JS 请求 JSON 后填充 | `id="title00"` 后紧跟的 `window.data` |
-| 6 | 编号行 | 2.2 明细、4.1 展开行都有 `CVE编号/BUGTRAQ/NSFOCUS/CNNVD编号/CNCVE编号/CVSS评分/CNVD编号` 七行，前五类带外链（CVE→`cve.mitre.org`、BUGTRAQ→`securityfocus.com/bid/`、NSFOCUS→`nsfocus.net/vulndb/`、CNNVD→`cnnvd.org.cn`、CNVD→`cnvd.org.cn/flaw/show/`），**CNCVE 与 CVSS 是纯文本** | 同名字段都在 `vul_msg` 里，但没有这些行 | 旧 2.2 `<tr class="odd"><th>CVE编号</th>` 段 |
-| 7 | 行 class 规律 | 表格行 `odd`/`even` **连续交替**，跳过不渲染的行不占位；2.1 分组行首组 `even`、4.1 首行 `odd vuln_high` | 无（没有这些行） | 任意旧主机页 `tr` 序列 |
-| 8 | 不可利用标记 | 2.1 每条漏洞 `<li id="vul_not_support_exp">`，整组不可利用时组行再加 `id="all_vul_not_support_exp"` | 数据里是 `vul_confirmed`（布尔）与组的 `all_vul_not_support_exp`（布尔） | 旧 host 页 `li#vul_not_support_exp`；新 JSON 同名字段 |
-| 9 | 图片 | `reportfiles/images/<md5>.png`，索引/主机页引用 | `assets/` 下同名资源 + 图表是 canvas 渲染，没有静态图 | `1.2.1/1.2.2/1.3.1` 的 `<img src>` |
-| 10 | 4 状态合规信息 | 12 台主机实测**恒为空** `<div class="report_content"></div>` | 新版有配置基线数据但旧版从不渲染 | 旧 host 页 `4.状态合规信息` 段 |
-| 11 | 编码 | UTF-8 无 BOM，`\n` 换行，文件首字节即换行 | 同 | `read()[:3] != BOM` |
-| 12 | zip 压缩 | 全部 `compress_type=8`（deflate） | 同（产出同样 deflate） | `ZipInfo.compress_type` |
-| 13 | 页面内绝对引用 | 主机页有 `/media/js/ui.js`、`/media/stylesheet/nsfocus_2012/page.css` 这类**站内绝对路径**（本机打开是断链，平台侧同样存在） | 无 | 旧/新产物各 24 处，逐条一致 |
+## 3. 使用
 
-## 三、映射规则
+### 3.1 命令行
 
-| 旧版产物 | 来源 |
+```bash
+python convert.py <新版报告.zip|目录> [--out 输出目录] [--name 输出名] [--check]
+python verify.py  <旧版报告.zip> <转换产物.zip>
+```
+
+| 参数 | 说明 |
 |---|---|
-| `reportfiles/*`、`host/media/*` | 直接来自 `assets/`（旧报告原字节），不随报告变化 |
-| `index.html` 1.1 概要、6 参考标准 | `index.html` 顶部 `window.data` 里的报告元信息（任务名、扫描起止时间、评分、引擎版本） |
-| `index.html` 1.2.1 / 1.2.2 / 1.3.1 图 | 用报告数据重绘成 `<img>`：主机风险分布饼图、漏洞风险分布图、操作系统分布图；文件名为内容 MD5 + `.png`（与旧版命名规则一致，同内容同文件名） |
-| `index.html` 2.x 风险统计、3.1 主机列表 | 新 `3.1 主机列表` 数据（`host_list`：`vuln_high/middle/low/total`、`total_point`） |
-| `index.html` 4.1 漏洞分布 | `vuln_distribution.vuln_list`：按 `vul_id` 聚合 → 序号、等级、名称、影响主机（`target` 字段里可能是 `a;b`，按 `;`/`,` 拆成多台，一台一个 `<a>`）、百分比、出现次数；**每条漏洞再生成一行 `tr class="more hide odd" id="table_4_1_<序号>"`**，内含受影响主机链接 + `点击查看详情` → `vulnHtml/<id>.html`，以及 详细描述/解决办法/威胁分值/危险插件/发现日期 + 编号七行 |
-| `host/<ip>.html` 1.1 概况 | `host-summary` 数据（IP、操作系统、风险等级、总分、扫描口/时间） |
-| `host/<ip>.html` 2.1 漏洞列表 | `vul-summary` 的 `vul_items`：按端口/协议分组，组行 `even`/`odd` 交替，端口行 `td.vul_port`，每条漏洞一个 `li`（`ul>li>div.vul_summary>img+span.level_danger_*+div.detail`） |
-| `host/<ip>.html` 2.2 漏洞详情 | 同组数据展开：每条漏洞一个 `tr.solution#table_2_<scan_vuls_id>`，行序 == 详细描述 → 解决办法 → 威胁分值 → 危险插件 → 发现日期 → CVE编号 → BUGTRAQ → NSFOCUS → CNNVD编号 → CNCVE编号 → CVSS评分 → CNVD编号 |
-| `host/<ip>.html` 3.x / 5.x 其他信息 | `other-info` 数据，标题用原始 `info_name`（远程端口信息 / 开放服务 / 安装软件信息 / 操作系统类型 / 主机名 / MAC信息 / 端口Banner），序号按实际存在的块顺排 |
-| `vulnHtml/<id>.html` | 由该漏洞的聚合数据单独生成：名称、等级、受影响主机（每台一个 `../host/<ip>.html` 链接）、详细描述、解决办法、编号 |
+| `source` | 新版报告 `.zip`，或已解压目录（根目录须含 `index.html`） |
+| `--out` | 输出目录，默认 `./out` |
+| `--name` | 输出名，默认取源文件名去掉 `_html.zip` |
+| `--check` | 仅解析并自检，不写盘 |
 
-**字段缺失处理（不臆造取值）**
+示例：
 
-1. 编号行（CVE/BUGTRAQ/NSFOCUS/CNNVD/CNCVE/CVSS/CNVD）、发现日期、威胁分值：新版没有就不出这一行（旧版本来也是「有才出」，跳过不占行号，后续行奇偶顺延）。
-2. `危险插件`：取 `vul_msg.is_dangerous`，缺失按 `否`（旧版该字段恒有值，二值只有 是/否）。
-3. 影响主机百分比：`影响主机数 / 报告内主机总数`，分母取 3.1 主机列表条数，与旧版 `1/12` 口径一致。
-4. 详细描述/解决办法：新版是多段数组，旧版每个元素一段 + `<br/>` 分隔，元素内的换行保留为文本换行（`white-space:pre-wrap`）。
-5. `4.状态合规信息` 恒为空块（旧版自身就不渲染配置基线），不搬数据。
-6. 描述/名称里的 `<` 与 `"` 按旧版同样规则转义，其余原样。
+```bash
+# 转换
+python convert.py report.zip --out out
 
-## 四、验证记录（2026-12-14）
+# 转换前校验输入可解析
+python convert.py report.zip --check
 
-```
-python convert.py "<modern-report>.zip" --out out
-  → 主机页 12 个，漏洞 43 条，产出文件 214 个
-
-python verify.py "<legacy-report>.zip" "out/<modern-report>_html.zip"
+# 与同批旧版报告逐项比对
+python verify.py legacy.zip out/report_html.zip
 ```
 
-- **文件清单**：顶层与各目录分布完全一致（`index.html` 1 / `host` 12 / `host/media` 75 /
-  `reportfiles/css` 16 / `reportfiles/js` 17 / `reportfiles/images` 50）；`vulnHtml` 62 vs 43
-  的差是两次扫描的漏洞条数不同。
-- **链接完整性**：断链 24 vs 24，且**集合完全相同**（都是旧版自带的 `/media/...` 绝对引用）。
-- **DOM 结构**（标签+class+id 的层级路径集合）：**14 个页面全部 0 差异**（`index.html`、
-  12 个主机页、`vulnHtml/110438.html`），结论行是「结构一致」。比对器做了三类归一，都只抹掉
-  「随数据变化」的部分，不掩盖标签/层级/class 差异：
-  - id 里的数字归一（`table_4_1_7` → `table_4_1_N`、`title5_3` → `title5_N`），否则漏洞条数
-    不同就整页假差异；
-  - `tr.odd`/`tr.even` 归一：行奇偶随条数交替，旧 62 条漏洞 vs 新 43 条必然错位；
-  - `level_danger` 系列归一（`level_danger_high`/`span.high.level_danger` 等）：等级类反映
-    「这一组/这台主机有没有某一档等级的漏洞」，属数据；
-  - 整块缺失（旧报告某主机有漏洞、新报告没有 → 旧页多出 `div#vul_detail` 整块，或反之）
-    单独记为「块级差异」，不计入结构差异。12-11 这批里 19 号主机旧有漏洞新版无、251 号
-    新版有旧无，块级差异分别是旧多 47 / 产物多 46，符合预期。
-- **属性形态**：按 `tag:属性名集合` 多重集比对，`td style` 的取值集合（`padding:6px;`、
-  `width:12px;`、`text-align:left;`）、`img align="absmiddle"` 的写法、`data-id`/`data-port`/
-  `onclick`/`target` 的出现位置两侧一致，数量差只来自数据条数。
-- **产物自检**（`convert.py` 内置，任一条命中即报错）：图片名双扩展名、多主机挤进一个
-  `href`、引用不存在的 `vulnHtml/*.html`、4.1 展开行 id 不连续、有 `vuln_list` 却没有
-  `vul_detail`。真实数据上 5 条全过。
-- **编码/压缩**：UTF-8 无 BOM、deflate、顶层结构一致。
+### 3.2 退出码
 
-## 五、边界与风险
+| 脚本 | 0 | 非 0 |
+|---|---|---|
+| `convert.py` | 转换成功 / 自检通过 | `2`：输入不存在、解析失败、自检不通过 |
+| `verify.py` | 结构与文件清单一致 | `1`：存在结构差异 |
 
-- 比对器的全 0 只在「同一批数据」上成立。同目标两次扫描的漏洞集合不同时，残差表现为
-  块级差异（某主机曾/现有漏洞导致 `div#vul_detail` 整块增删）与等级类差异，结构路径集合
-  本身仍是零差异——比对器把这两类单独归类，不会掩盖真正的结构错位。
-- 与上游泄漏平台的兼容性：行结构按旧版逐字节对齐（4.1 汇总+展开行、2.1 主机清单、2.2 漏洞
-  明细、编号行、页头页脚），但未与该平台做过对接联调，上传后如报错请按报错位置反馈。
-- `/media/js/ui.js`、`/media/stylesheet/nsfocus_2012/page.css` 是旧版主机页自带的站内绝对
-  引用，本机打开会 404，旧报告一样；若平台侧要求零外链，需要改这两处（会偏离旧版字节）。
-- `host/media/*` 与 `reportfiles/*` 取自旧报告样本；若平台校验版本号/资源校验和，需换成
-  平台侧认可的同一批资源。
-- 图表（1.2/1.3）是按报告数据重绘的 PNG，像素不会与设备原图逐点相同，但文件名、路径、
-  引用方式与旧版一致。
+### 3.3 输出布局
 
-## 六、许可与免责
+同时产出目录树与同名 zip，二者内容一致：
 
-MIT。仅用于你自有/已授权范围内的报告格式适配；转换产物由使用者自行承担上传与使用后果。
-`assets/` 下的静态资源取自已导出的旧版报告字节（含页面模板与产品标识），仅用于保持格式一致，
-不含任何客户数据；仓库不附带、不接受真实报告样本。
+```
+out/
+├── <name>/                 # 目录树
+│   ├── index.html
+│   ├── host/
+│   │   ├── <ip>.html
+│   │   └── media/          # 75 项
+│   ├── vulnHtml/           # 每漏洞一页
+│   └── reportfiles/
+│       ├── css/            # 16 项
+│       ├── js/             # 17 项
+│       └── images/         # 50 项
+└── <name>_html.zip         # 同内容 zip（deflate、UTF-8 无 BOM）
+```
+
+### 3.4 错误定位
+
+失败输出统一为 `[转换失败] <文件> @ <环节>: <原因>`。环节取值为：`打开 zip`、`打开报告`、
+`读取文件`、`读取 3.1 主机列表`、`读取内置资源`、`检查报告`、`解码`、`解析 window.data`、`自检`。
+`<文件>` 为输入报告或具体条目，如 `report.zip:host/10.0.0.1.html @ 解码: 不是合法 UTF-8`。
+
+### 3.5 产物自检
+
+`convert.py` 在写盘前对产物做五项校验，任一不通过即报错退出，避免输出残缺报告：
+
+1. 图片引用不存在双扩展名（`*.png.png`）
+2. 4.1 漏洞行出现多主机拼进单个 `href`
+3. 引用了产物中不存在的 `vulnHtml/*.html`
+4. 4.1 展开行 `id="table_4_1_<n>"` 不连续
+5. 存在 `id="vuln_list"` 却缺少 `id="vul_detail"`
+
+## 4. 工作原理
+
+```
+新版 zip ──► 解析 window.data ──► 按旧版模板渲染 ──► 组装目录树 + zip
+```
+
+1. **解析**：从 `index.html` 与每个 `host/*.html` 提取内嵌 JSON。新版按功能分块存储
+   （`get_report_host_vuln_info_data`、`get_report_host_vuln_detail_data` 等），按块合并为
+   报告元信息、主机列表、漏洞分布、主机漏洞、其他信息五类。
+2. **渲染**：以旧版报告的实际字节为模板（`assets/static/` 的页头、页中、页尾），逐段填入
+   数据。行 class（`odd`/`even`）、章节编号、锚点、缩进与旧版一致。
+3. **组装**：静态资源从 `assets/` 复制，图表按报告数据重绘为 PNG，最终以 `compress_type=8`
+   打包，条目顺序与旧版对齐。
+
+### 4.1 字段映射
+
+| 旧版产物 | 数据来源 |
+|---|---|
+| `reportfiles/*`、`host/media/*` | 固定资源（`assets/`，旧版原字节） |
+| `index.html` 1.1 概要、6 参考标准 | 报告元信息（任务名、扫描起止时间、评分、引擎版本） |
+| `index.html` 1.2.1 / 1.2.2 / 1.3.1 图 | 报告数据重绘：主机风险分布、漏洞风险分布、操作系统分布；文件名为内容 MD5 + `.png` |
+| `index.html` 2.x 风险统计、3.1 主机列表 | `host_list`（`vuln_high/middle/low/total`、`total_point`） |
+| `index.html` 4.1 漏洞分布 | `vuln_distribution.vuln_list`，按 `vul_id` 聚合；每条漏洞附一行展开行，含受影响主机链接、详情链接、详细描述、解决办法、编号七行 |
+| `host/<ip>.html` 1.1 概况 | 主机概况（IP、操作系统、风险等级、总分、扫描端口/时间） |
+| `host/<ip>.html` 2.1 漏洞列表 | 按端口/协议分组的漏洞条目；组行与漏洞行重建 `odd`/`even` 交替 |
+| `host/<ip>.html` 2.2 漏洞详情 | 同组数据展开：详细描述 → 解决办法 → 威胁分值 → 危险插件 → 发现日期 → 编号七行 |
+| `host/<ip>.html` 3.x/5.x 其他信息 | 标题取原始 `info_name`（远程端口信息、开放服务、安装软件信息、操作系统类型、主机名、MAC 信息、端口 Banner），序号按实际存在块顺排 |
+| `vulnHtml/<id>.html` | 由单条漏洞聚合数据生成：名称、等级、受影响主机（`../host/<ip>.html`）、详细描述、解决办法、编号 |
+
+### 4.2 字段缺失处理
+
+新增字段不臆造取值，缺失时按旧版既有行为处理：
+
+1. **编号行**（CVE / BUGTRAQ / NSFOCUS / CNNVD / CNCVE / CVSS / CNVD）、发现日期、威胁分值：
+   新版无值则不出该行。旧版本身即"有值才渲染"，跳过不占行号，后续行奇偶顺延。
+2. **危险插件**：取 `is_dangerous`，缺失按 `否`。
+3. **影响主机百分比**：`影响主机数 / 3.1 主机列表条数`，与旧版口径一致。
+4. **详细描述 / 解决办法**：新版为多段数组，旧版每元素一段并以 `<br/>` 分隔，元素内换行保留
+   （`white-space:pre-wrap`）。
+5. **4.状态合规信息**：旧版恒为空块，不搬配置基线数据。
+6. **转义**：描述与名称中的 `<`、`"` 按旧版规则转义，其余原样。
+
+## 5. 新旧格式差异
+
+以下结论来自同目标的新、旧两份真实报告的实测比对。
+
+| # | 维度 | 旧版（F03） | 新版（F04+） |
+|---|---|---|---|
+| 1 | zip 顶层 | `index.html` + `host/` + `vulnHtml/` + `reportfiles/` | `index.html` + `host/` + `assets/` |
+| 2 | 静态资源 | `reportfiles/css`(16)、`reportfiles/js`(17)、`reportfiles/images`(50)、`host/media`(75) | 单一 `assets/` 目录 |
+| 3 | 漏洞详情页 | 每漏洞一页 `vulnHtml/<id>.html` | 不存在，详情内联于主机页 JSON |
+| 4 | 数据承载 | 纯 HTML，数值渲染在 `td`/`th` 文本中 | 内嵌 `window.data`，按功能分块 |
+| 5 | 页面导航 | `1.x / 2.x / 3.x / 4.1 / 6`，锚点 `#title00`… | 章节名相同，明细由 JS 填充 |
+| 6 | 编号行 | 2.2 与 4.1 展开行均含七行编号，前五类带外链（CVE / BUGTRAQ / NSFOCUS / CNNVD / CNVD），CNCVE 与 CVSS 为纯文本 | 字段存在，但不渲染这些行 |
+| 7 | 行 class | `odd`/`even` 连续交替，跳过行不占位 | 无 |
+| 8 | 不可利用标记 | 2.1 漏洞行 `id="vul_not_support_exp"`，整组不可利用时组行加 `id="all_vul_not_support_exp"` | JSON 字段 `vul_confirmed`、`all_vul_not_support_exp` |
+| 9 | 图片 | `reportfiles/images/<md5>.png` | 静态资源 + canvas 渲染图表，无静态图 |
+| 10 | 4.状态合规信息 | 恒为空块 | 有配置基线数据，旧版不渲染 |
+| 11 | 编码 | UTF-8 无 BOM | 相同 |
+| 12 | zip 压缩 | deflate | 相同 |
+| 13 | 页面内绝对引用 | 主机页含 `/media/js/ui.js`、`/media/stylesheet/.../page.css` 等站内绝对路径 | 无 |
+
+## 6. 校验方法
+
+`verify.py` 对两份报告做三层比对，并给出最终判定：
+
+1. **文件清单**：按目录分桶比对条目数与条目集合。
+2. **引用完整性**：扫描 `href`/`src`，比对断链集合（旧版自带的站内绝对引用两侧一致）。
+3. **DOM 结构**：用 `HTMLParser` 提取"标签 + class + id"的层级路径集合，做集合差比对。
+
+为保证比对只反映结构差异，做了四项归一，均不掩盖标签、层级或 class 差异：
+
+- id 中的数字归一（`table_4_1_7` → `table_4_1_N`），消除漏洞条数不同带来的实例差异；
+- `odd`/`even` 归一，消除行奇偶随条数交替的错位；
+- `level_danger` 系列归一，等级类反映数据集中是否存在该等级；
+- 整块增删（某主机有/无漏洞导致 `div#vul_detail` 整块出现/消失）单列为「块级差异」，
+  不计入结构差异。
+
+实测结果（同目标新旧报告各一份，14 个页面）：文件清单分布一致；断链 24 处两侧集合相同；
+DOM 结构差异 0 条，判定"结构一致"。
+
+## 7. 已知限制
+
+- 比对结论的全零只在同批数据上成立。不同次扫描的漏洞集合不同时，残差表现为块级差异与等级
+  差异，属数据差异。
+- 行结构按旧版逐字节对齐（4.1 汇总与展开行、2.1 清单、2.2 明细、编号行、页头页脚），但未与
+  目标碰撞平台联调；若平台报错，按报错位置定位。
+- `/media/js/ui.js`、`/media/stylesheet/nsfocus_2012/page.css` 为旧版自带的站内绝对引用，
+  本机打开为 404，与旧报告一致。若要求零外链需改动这两处，改动后偏离旧版字节。
+- `host/media/*`、`reportfiles/*` 取自旧版报告样本。若平台校验资源版本号或校验和，需替换为
+  平台认可的同批资源。
+- 图表（1.2 / 1.3）按报告数据重绘，像素与设备原图不逐点相同，文件名、路径、引用方式一致。
+
+## 8. 许可
+
+MIT，见 [LICENSE](LICENSE)。
+
+`assets/` 内容为旧版报告的页面模板与静态资源（含产品标识），仅用于保持格式一致，不含客户
+数据；仓库不附带、不接受真实报告样本。
