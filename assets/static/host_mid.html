@@ -1,0 +1,95 @@
+<div class="report_h report_h1">3.配置合规信息</div>
+<div class="report_content">
+	
+    
+    <div style="text-align:right; vertical-align:middle;">
+        检查项类别：
+        <input class='baseline_filter_checkbox' type="checkbox" checked="checked" value='baseline_yes' onclick="baseline_filter(this,'baseline_yes')">
+        <img align="absbottom" src="media/report/images/is_safe.gif"/>合规
+        [<span id='baseline_yes_span'>0</span>]&nbsp;&nbsp;
+        <input class='baseline_filter_checkbox' type="checkbox" checked="checked" value='baseline_no' onclick="baseline_filter(this,'baseline_no')">
+        <img align="absbottom" src="media/report/images/error.gif"/>不合规
+        [<span id='baseline_no_span'>0</span>]
+    </div>
+
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+    
+    <script type="text/javascript">
+        var $baseline_yes_span = jQuery('#baseline_yes_span');
+        var $baseline_no_span = jQuery('#baseline_no_span');
+        var $baseline_list = jQuery('tr.baseline');
+        var yes_num = 0;
+        var no_num = 0;
+        $baseline_list.each(function(index,o) {
+            if (jQuery(o).hasClass('baseline_yes')) {
+                yes_num++;
+            } else if (jQuery(o).hasClass('baseline_no')) {
+                no_num++;
+            } 
+        });
+        $baseline_yes_span.html(yes_num);
+        $baseline_no_span.html(no_num);
+        
+        function baseline_filter(o,baseline_type){
+            if (jQuery('.baseline_filter_checkbox:checked').length == 0){
+                o.checked = true;
+                alert("至少选择一种检查项类别！");
+            }else{
+                var $baseline_list = jQuery('tr.'+baseline_type);
+                $baseline_list.each(function(index,o) {
+                    jQuery(o).toggle();
+                    if(jQuery(o).is(":hidden")){
+                        jQuery(o).find('img.minus').attr('class','ico plus');
+                        jQuery(o).next("."+jQuery(o).attr('id')).css('display','none');
+                    }
+                });
+            }
+        }
+    </script></div>
+        
+    
+    
+        <!-- status_info -->
+
+
+
+
+
+<div class="report_h report_h1">4.状态合规信息</div>
+<div class="report_content"></div>
+        
+    
+    
+    
+        <!-- other info -->
+
+
+
+
+
+<div class="report_h report_h1">5.其他信息</div>
+<div class="report_content">
+	
+	
+    

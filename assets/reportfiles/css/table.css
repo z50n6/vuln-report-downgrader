@@ -1,0 +1,144 @@
+table.cmn_table { background:#FFFFFF; border: 1px solid #ddd;border-collapse:collapse; clear:both; width:100%; margin:8px 0;}
+table.cmn_table thead tr.first_title, table.cmn_table tbody tr.first_title { font-size: 12px; font-weight: normal;text-align: left; height:25px; padding:0 8px; word-wrap: keep-all; word-break:keep-all; }
+table.cmn_table tr.second_title { height:25px; font-size: 12px;  text-align: left; }
+table.cmn_table tr.first_title td, table.cmn_table tr.first_title th,table.cmn_table tr.second_title td, table.cmn_table tr.second_title th { border-bottom:1px #ddd solid; border-top:1px #ddd solid;font-weight: bold; vertical-align:middle; padding:8px; }
+table.cmn_table .multi_title tr.first_title td,table.cmn_table .multi_title tr.second_title td,table.cmn_table .multi_title tr.first_title th,table.cmn_table .multi_title tr.second_title th{padding: 6px 8px;}
+table.cmn_table tr.second_title td, table.cmn_table tr.second_title th { border-bottom:1px #d8d8d8 solid; vertical-align:middle; }
+/*table.cmn_table.noborder td, table.cmn_table.noborder th { border:none !important; }*/
+table.cmn_table.plumb{ border:1px solid #ddd;}
+table.cmn_table.plumb tr.odd th,table.cmn_table.plumb tr.even th  {background-color: #fff;border:1px solid #ddd;font-weight: bold!important;}
+table.cmn_table tr.third_title {background:#d6e9f2; font-size: 12px; color: #2d2d2b; text-align: center; }
+table.cmn_table tr.title{ position:static !important;}
+table.cmn_table tr.title td { padding:5px 5px 6px;  +padding:7px 5px 2px;
+background:white; border-bottom:none; cursor:pointer;}
+table.cmn_table tr.title td .arrow { vertical-align:middle; width:7px; height:5px; background:url(images/icon/dot_up.gif) no-repeat; }
+table.cmn_table tr.title.off td .arrow { background:url(images/icon/dot_down.gif) no-repeat; }
+table.cmn_table tr.line { height:1px;}
+table.cmn_table tr.line td { height:1px; background:#ddd; overflow:hidden; border-bottom:1px solid #eee; padding:0; }
+table.cmn_table tr th label {  +display:inline-block; +line-height:22px;}
+table.cmn_table thead tr td { padding-left:8px; vertical-align:middle;}
+/* More Information */
+table.cmn_table .extend{ padding:3px; border:solid 1px #ddd;}
+table.cmn_table .extend table.cmn_table{ margin:0;}
+table.cmn_table tr.more .cont { list-style:none outside; border:1px solid #ddd; height:auto; width:99.8%!important; width:100%; float:right; }
+table.cmn_table tr.more .cont li { margin:5px 8px; clear:both; zoom:1; }
+table.cmn_table tr.more .cont li:after { content:"..."; height:0; display:block; clear:both; visibility:hidden; }
+table.cmn_table tr.more .cont li label {line-height:25px; word-wrap:keep-all; word-break:keep-all; white-space:nowrap; float:left; padding:0 1ex 0 0; }
+table.cmn_table tr.more .cont li span { line-height:25px; word-wrap:break-word; word-break:break-all; float:left; width:85%; overflow:auto; +overflow:visible;margin:0 0 -1px 0; +margin:0;
+}
+.ico { background:url(images/blank.gif) no-repeat 0 0; width:16px; height:16px; }
+.ico.plus { background-image:url(images/icon/plus.gif); width:9px; height:9px; cursor:pointer; }
+.ico.minus { background-image:url(images/icon/minus.gif); width:9px; height:9px; cursor:pointer; }
+table.cmn_table tr.odd { background:#f2f2f2;}
+table.cmn_table tr.even { background:#FFFFFF;}
+table.cmn_table tbody tr.child { background:#c4e1ec; }
+table.cmn_table tbody tr.tdover { font-size:12px; background:#FFFFFF; }
+table.cmn_table tr.marked { background:#d3f3b2;}
+table.cmn_table tr.marked td, table.cmn_table tr.marked th { background:#d3f3b2;}
+table.cmn_table tr.hover { background:#d3f3b2; }
+table.cmn_table tr.hover td, table.cmn_table tr.hover th { background:#d3f3b2!important; }
+table.cmn_table tr { height:25px; }
+table.cmn_table tr td,table.cmn_table tr th { padding:4px 8px; vertical-align:middle; height:34px; line-height:21px; border-right:#ddd solid 1px; border-top: solid #eae9e9 1px;}
+table.cmn_table tr.rows td,table.cmn_table tr.rows th { padding:8px; vertical-align:top; border-right:#ddd solid 1px; border-top: solid #eae9e9 1px;}
+table.cmn_table tr th { font-size: 12px; font-weight: normal; text-align: left; }
+table.cmn_table td.button, table.cmn_table th.button { cursor:pointer; height:30px;}
+table.cmn_table td.button:hover, table.cmn_table th.button:hover { background-color:#d3f3b2 !important; }
+.recordInfo { font-size:12px; height:20px; }
+.recordInfoBold { font-size:12px; font-weight:bold; }
+.table_boder { border-top: 1px solid #c1c2e0; border-left: 1px solid #c1c2e0; border-right: 1px solid #c1c2e0; border-bottom: 1px solid #c1c2e0; font-size:12px; }
+table.cmn_table_form { font-size: 12px; font-family:"宋体"; border: 1px solid #9ACAE0; width:100%; border-collapse:collapse; }
+table.cmn_table_form thead tr.first_title { font-size: 12px; font-weight: normal; background-color: #d6e9f2; text-align: left; height:22px; padding:2px 10px 2px 3px; }
+table.cmn_table_form tr.second_title { height:20px; background:#daebf3; font-size: 12px; text-align: left; }
+table.cmn_table_form tr.third_title { height:20px; background:#e7e7e7; font-size: 12px; text-align: center; }
+table.cmn_table_form thead tr td { padding-left:3px; }
+table.cmn_table_form tbody tr.odd { background:#eff5f7;}
+table.cmn_table_form tbody tr.even { background:#FFFFFF; }
+table.cmn_table_form tbody tr.child { background:#EFEFEF; }
+table.cmn_table_form tbody tr.tdover { font-size:12px; background:#FFFFFF; }
+table.cmn_table_form tbody tr { height:25px; }
+table.cmn_table_form tbody tr td { padding:2px 0 2px 3px; border-left: 1px solid #9ACAE0;  border-bottom: solid #eae9e9 1px; border-top: solid #eae9e9 1px;}
+table.cmn_table_form tbody tr td ul { margin:0; padding:0; }
+table.cmn_table_form tbody tr td li, table.cmn_table_form tbody tr td ul li { list-style:none; width:128px; float:left; height:20px; }
+table.cmn_table_form tbody tr td li:hover { background:white; }
+table.cmn_table_form tr th { border-left: 1px solid #9ACAE0; font-size: 12px; font-weight: normal; text-align: left; height:22px; padding:2px 10px 2px 3px;  border-bottom: solid #eae9e9 1px; border-top: solid #eae9e9 1px;}
+table.cmn_table_form tr th.even { background-color: #eaf4f8; }
+table.cmn_table_form tr.null { height:8px; overflow:hidden; }
+table.cmn_table_form tr.null td { border-top:1px solid #9ACAE0; ; border-bottom:1px solid #9ACAE0; ; }
+table.cmn_table tfoot tr td {border-top:1px solid #ddd; font-weight: bold;}
+/* 排序 */
+table.cmn_table .sort { cursor:pointer; }
+table.cmn_table tr.first_title th.sort_up,table.cmn_table tr.first_title th.sort_down,table.cmn_table tr.first_title td.sort_up,table.cmn_table tr.first_title td.sort_down{ padding:0 0 0 15px;}
+
+/* short width */
+table.cmn_table .short { width:16px!important; width:22px; white-space:nowrap; word-wrap:keep-all; word-break:keep-all; }
+/* short for about 16px */
+table.cmn_table .w16 { width:14px; vertical-align:middle; white-space:nowrap; word-wrap:keep-all; word-break:keep-all; }
+/*  表单样式  table_line[分隔线]  table_even[浅底]  table_odd[深底]  */
+.table_line { border-bottom:1px solid #DADADA; }
+.table_even { width:100%; padding:5px 5px 5px 5px; border:0; font-family:"宋体"; border-spacing:0; font-size:12px;line-height:16px; }
+.table_odd { width:100%; padding:5px 5px 5px 5px; border:0; font-family:"宋体"; border-spacing:0; background:#eff5f7; font-size:12px; line-height:16px; }
+.table_odd tr td, .table_even tr td { line-height:24px; }
+.table_odd tr th, .table_even tr th { width:150px; text-align:left; font-weight:normal; line-height:24px; word-wrap:keep-all; word-break:keep-all; white-space:nowrap; }
+/*弹出窗口标题样式*/
+table.cmn_table thead tr.windows_title { font-size: 12px; font-weight: normal; color: #112445; background:url(../images/dialog_bg.gif) repeat-x; text-align: left; height:25px; padding:2px 10px 2px 3px; }
+table.cmn_table thead tr.windows_title td { border-left:0; }
+table.cmn_table thead tr.windows_title img { float:right; padding:1px 3px 0 0; height:14px; width:14px; border:0; }
+table.cmn_table thead tr.windows_title span { font-weight:bold; float:left; padding:1px 0 0 0; }
+/*table.cmn_table.noborder, table.cmn_table.noborder tbody tr td, table.cmn_table.noborder tr td, table.noborder tbody tr td { border:1px solid #edeef0; }*/
+table.cmn_table th.light, table.cmn_table td.light {background-color:#d3f3b2; cursor:pointer; }
+table.cmn_table th img.sort, table.cmn_table td img.sort { margin-left:5px; }
+table.cmn_table th { word-wrap:keep-all; word-break:keep-all; white-space:nowrap; }
+/* Page分页 */
+.cmn_page { font-size:12px; color:#9c9c9c;}
+.cmn_page .text { width:37px; height:24px; }
+.cmn_page a { border:1px solid #d9d9d9; text-decoration:none; padding:0 4px; display:inline-block;
+line-height:22px; height:22px; background-color:#f5f5f5 !important; position:relative; vertical-align:middle; color:#69a4eb !important; zoom:1; }
+.cmn_page a:hover { border-color:#69A4EB; }
+.cmn_page .submit, .cmn_page a.goto, .cmn_table_bar a.goto { margin:0 0 0 3px; +margin:0 0 0 1ex;
+padding-left:7px; padding-right:7px; background:url(images/icon/arrow_submit.gif) no-repeat 50% 50%; }
+.cmn_page a.goto img, .cmn_table  _bar a.goto img { display:none; }
+/*.cmn_page .prev { padding-left:1em; background:url(images/icon/dot_left.gif) no-repeat 0 50%; }
+.cmn_page .next { padding-right:1em; background:url(images/icon/dot_right.gif) no-repeat right; }*/
+.cmn_page input, .cmn_page select { vertical-align:middle; margin:0; }
+.cmn_page a.disabled { border:1px solid #E1E1E1 !important; background-color:#F2F2F2 !important; color:#D1D1D1 !important; cursor:default;}
+/*new page 分页*/
+.table_setpage {display:inline-block;} 
+.table_setpage{color:#AAAAAA;}
+.table_setpage a:link,.table_setpage a:visited,.table_setpage a:hover,.table_setpage .current{ 
+ border:1px solid #D9D9D9; background:#fff; display:inline-block; margin:0 2px; text-decoration:none; font-size:12px;height:22px; text-align:center; line-height:22px;color:#AAA; padding:0 10px; font-family:Arial, Helvetica, sans-serif;} 
+.table_setpage a:hover{ border:1px solid #69A4EB ;} 
+.table_setpage .current{ border:1px solid #69A4EB ;background:#fff;  margin:1px;color:#69A4EB ;} 
+.table_setpage span{ color:#aaa;}
+.table_setpage .info{ color:#9C9C9C; padding-right:4px;} 
+/* Table Simple Title */
+
+table caption.title { font-weight:normal!important; font-size:12px!important; padding-bottom:2px; margin-bottom:4px; text-align:left; border-bottom:1px solid #6BB1DC; }
+/*table sort*/
+.cmn_table th.sort_up,.cmn_table td.sort_up{background:url(images/table/asc.gif) left center no-repeat; padding-left:15px;}
+.cmn_table th.sort_down,.cmn_table td.sort_down{background:url(images/table/desc.gif) left center no-repeat;padding-left:15px;}
+
+
+/*表格列数可控*/
+table.table_control tr.first_title td, table.table_control tr.first_title th{ padding:0 0 0 8px;}
+table.table_control tr.first_title th.sort_up,table.table_control tr.first_title th.sort_down{ padding:0 0 0 15px;}
+.table_control .first_title .control_bt{background:#E7F2F8 url(images/table/table_ctrol_bt.gif) right 50% no-repeat; width:15px; height:35px; display:none; cursor:pointer; position:absolute; top:0; right:0; top:-10px\9;}
+table.table_control .first_title th,table.table_control .first_title td{ padding-right:0;}
+.table_control .first_title .light .control_bt{display:inline;}
+.table_control .first_title .active .control_bt{display:inline;}
+.table_control .first_title .control_bt:hover{background:#E7F2F8 url(images/table/table_ctrol_bt.gif) left 50% no-repeat;}
+.table_control .first_title span{ display:inline; float:left;}
+.table_control .first_title .control_div{ position:relative; line-height:35px;font-weight: bold;}
+.table_control .first_title .active{background-color:#d3f3b2; cursor:pointer;}
+
+/*仪表盘中的表格*/
+.widget-content table.cmn_table { background:#FFFFFF; border:none;border-collapse:collapse; clear:both; width:100%;}
+.widget-content table.cmn_table .first_title td,.widget-content table.cmn_table .first_title th{ border:none;}
+.widget-content table.cmn_table tr td,.widget-content table.cmn_table tr th { border:solid 1px #ddd; border-right:none; border-left:none;}
+
+/*无boder，无padding的表格*/
+table.noborder,table.noborder td, table.noborder th { border:none !important; }
+table.nopadding,table.nopadding td, table.nopadding th {padding:0 !important; margin:0 !important;}
+
+/*新增行，查看返回行*/
+table tr.light td,table tr.light th{ color:#FF6600};
+
