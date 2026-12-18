@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
+import math
+import os
 import re
 import struct
 import sys
@@ -151,120 +154,214 @@ class Report:
 
 
 # --------------------------------------------------------------------------
-# PNG 生成（1.2/1.3/2.1 的图表位图；旧版由设备端绘图，新报告无对应图片）
+# 图表（旧版报告里是设备端出图：1.2 / 1.3 为 400x300 饼图，2.1 为 500x400
+# 竖向堆叠柱图。新报告只有数据、没有对应的图，这里按旧版样本的样式重绘）
 # --------------------------------------------------------------------------
 
-def _png_chunk(tag: bytes, data: bytes) -> bytes:
-    return (struct.pack(">I", len(data)) + tag + data
-            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+CHART_RED = (255, 82, 82)
+CHART_YELLOW = (252, 203, 44)
+CHART_GREEN = (165, 215, 112)
+CHART_BLUE = (151, 213, 255)
+CHART_PALE = (241, 235, 107)
+CHART_GRID = (192, 192, 192)
 
 
-class Canvas:
-    def __init__(self, width: int, height: int, bg=(255, 255, 255)):
-        self.w, self.h = width, height
-        self.px = bytearray(bytes(bg) * (width * height))
-
-    def rect(self, x0: int, y0: int, x1: int, y1: int, color) -> None:
-        x0 = max(0, min(self.w, x0)); x1 = max(0, min(self.w, x1))
-        y0 = max(0, min(self.h, y0)); y1 = max(0, min(self.h, y1))
-        if x1 <= x0 or y1 <= y0:
-            return
-        row = bytes(color) * (x1 - x0)
-        for y in range(y0, y1):
-            off = (y * self.w + x0) * 3
-            self.px[off:off + len(row)] = row
-
-    def png(self) -> bytes:
-        raw = bytearray()
-        stride = self.w * 3
-        for y in range(self.h):
-            raw.append(0)
-            raw += self.px[y * stride:(y + 1) * stride]
-        return (b"\x89PNG\r\n\x1a\n"
-                + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 2, 0, 0, 0))
-                + _png_chunk(b"IDAT", zlib.compress(bytes(raw), 9))
-                + _png_chunk(b"IEND", b""))
+def _pillow():
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError as exc:
+        raise ConvertError(
+            "图表生成 @ 加载 Pillow: 重绘旧版 PNG 图表需要 Pillow（pip install pillow）"
+        ) from exc
+    return Image, ImageDraw, ImageFont
 
 
-LEVEL_COLORS = {
-    "high": (228, 43, 0),
-    "middle": (175, 97, 0),
-    "low": (115, 115, 115),
-    "safe": (46, 146, 4),
-    "unknown": (160, 160, 160),
-}
+def _chart_font(font_mod, size: int, bold: bool = False):
+    font_path = (Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+                 / ("simhei.ttf" if bold else "simsun.ttc"))
+    try:
+        return font_mod.truetype(str(font_path), size)
+    except OSError as exc:
+        raise ConvertError(f"图表生成 @ 加载字体: 读取 {font_path} 失败: {exc}") from exc
 
 
-def stacked_bar_png(rows, order=("high", "middle", "low")) -> bytes:
-    """rows: [(label, {'high':n,'middle':n,'low':n})] -> 横向堆叠条形图"""
-    rows = list(rows)
-    bar_h, gap, left = 14, 8, 8
-    width = 480
-    height = max(60, len(rows) * (bar_h + gap) + gap * 2)
-    canvas = Canvas(width, height)
-    totals = [sum(max(0, int((row[1] or {}).get(k, 0))) for k in order) for row in rows]
-    peak = max(totals) if totals and max(totals) > 0 else 1
-    for idx, (_, data) in enumerate(rows):
-        y = gap + idx * (bar_h + gap)
-        x = left
-        for key in order:
-            value = max(0, int((data or {}).get(key, 0)))
-            if not value:
-                continue
-            span = int(round(value / peak * (width - 2 * left)))
-            canvas.rect(x, y, x + max(1, span), y + bar_h, LEVEL_COLORS[key])
-            x += max(1, span)
-        canvas.rect(left, y + bar_h, width - left, y + bar_h + 1, (220, 220, 220))
-    return canvas.png()
+def _png_bytes(img) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
 
 
-def single_bar_png(rows) -> bytes:
-    """rows: [(label, count, level)] -> 单色横向条形图"""
-    rows = list(rows)
-    bar_h, gap, left = 16, 10, 8
-    width = 480
-    height = max(60, len(rows) * (bar_h + gap) + gap * 2)
-    canvas = Canvas(width, height)
-    peak = max([max(0, int(r[1])) for r in rows] or [1]) or 1
-    for idx, (_, count, level) in enumerate(rows):
-        y = gap + idx * (bar_h + gap)
-        span = int(round(max(0, int(count)) / peak * (width - 2 * left)))
-        canvas.rect(left, y, left + max(1, span), y + bar_h,
-                    LEVEL_COLORS.get(level, (120, 120, 120)))
-    return canvas.png()
+def _pct_text(part: int, whole: int) -> str:
+    return f"{part * 100.0 / whole:.1f}%"
 
 
-def pie_png(rows) -> bytes:
-    """rows: [(label, count)] -> 饼图"""
-    size = 300
-    canvas = Canvas(size, size)
-    total = sum(max(0, int(r[1])) for r in rows) or 1
-    palette = [(228, 43, 0), (46, 146, 4), (0, 102, 204), (175, 97, 0),
-               (115, 115, 115), (140, 80, 160), (200, 150, 0)]
-    cx = cy = size / 2.0
-    radius = size / 2.0 - 6
-    bounds = []
+def pie_chart(title: str, rows, total: int, unit: str,
+              cx=None, legend_x=None, legend_top: int = 140) -> bytes:
+    """旧版 1.2 / 1.3 的 400x300 饼图：标题 + 扇区 + 百分比 + 右侧图例。
+
+    rows: [(label, count, (r,g,b))]，label 即旧版文案（非常危险 / 高 / windows …）
+    unit: 合计行后缀（个主机 / 个漏洞 / 个）
+    """
+    Image, ImageDraw, ImageFont = _pillow()
+    W, H = 400, 300
+    img = Image.new("RGB", (W, H), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    title_font = _chart_font(ImageFont, 15, bold=True)
+    text_font = _chart_font(ImageFont, 12)
+
+    draw.text((W // 2, 10), title, font=title_font, fill=(0, 0, 0), anchor="ma")
+
+    total = int(total) or 1
+    legend_texts = [f"{label}[{int(cnt)}个]" for label, cnt, _ in rows]
+    total_text = f"合计 {total}{unit}"
+    if legend_x is None:
+        text_w = int(max(draw.textlength(t, font=text_font) for t in legend_texts + [total_text]))
+        legend_x = W - 6 - (8 + 7 + text_w)
+    radius = 80
+    if cx is None:
+        cx = legend_x - 31 - radius
+    cy = 151
+
+    # 扇区：12 点方向开始，顺时针
+    start = -90.0
+    for _, cnt, color in rows:
+        cnt = int(cnt or 0)
+        if cnt <= 0:
+            continue
+        span = cnt * 360.0 / total
+        draw.pieslice([cx - radius, cy - radius, cx + radius, cy + radius],
+                      start, start + span, fill=color)
+        start += span
+    # 扇区之间的白色分隔线（旧版约 2px）
     acc = 0.0
-    import math
-    for idx, (_, count) in enumerate(rows):
-        frac = max(0, int(count)) / total
-        bounds.append((acc, acc + frac, palette[idx % len(palette)]))
-        acc += frac
-    for y in range(size):
-        dy = y + 0.5 - cy
-        for x in range(size):
-            dx = x + 0.5 - cx
-            dist = math.hypot(dx, dy)
-            if dist > radius:
-                continue
-            angle = (math.atan2(dy, dx) / (2 * math.pi)) % 1.0
-            angle = (angle + 0.25) % 1.0  # 12 点方向起始
-            for start, end, color in bounds:
-                if start <= angle < end:
-                    canvas.rect(x, y, x + 1, y + 1, color)
-                    break
-    return canvas.png()
+    for _, cnt, _ in rows:
+        cnt = int(cnt or 0)
+        if cnt <= 0:
+            continue
+        if acc > 0:
+            ang = math.radians(-90 + acc * 360.0 / total)
+            draw.line([cx, cy, cx + radius * math.cos(ang), cy + radius * math.sin(ang)],
+                      fill=(255, 255, 255), width=2)
+        acc += cnt
 
+    # 百分比：大扇区画在内部，很小的扇区用引线标到外面
+    acc = 0.0
+    for _, cnt, color in rows:
+        cnt = int(cnt or 0)
+        if cnt <= 0:
+            continue
+        frac = cnt / total
+        mid = math.radians(-90 + (acc + cnt / 2.0) * 360.0 / total)
+        if frac >= 0.08:
+            rr = radius * 0.745
+            draw.text((cx + rr * math.cos(mid), cy + rr * math.sin(mid)),
+                      _pct_text(cnt, total), font=text_font, fill=(0, 0, 0), anchor="mm")
+        else:
+            p0 = (cx + radius * 0.92 * math.cos(mid), cy + radius * 0.92 * math.sin(mid))
+            p1 = (cx + (radius + 18) * math.cos(mid), cy + (radius + 18) * math.sin(mid))
+            draw.line([p0, p1], fill=color, width=1)
+            draw.text((cx + radius * 1.34 * math.cos(mid),
+                       cy + radius * 1.34 * math.sin(mid)),
+                      _pct_text(cnt, total), font=text_font, fill=(0, 0, 0), anchor="mm")
+        acc += cnt
+
+    # 图例：8x8 色块 + 文案；最后一行是合计
+    line_h = 17
+    top = legend_top
+    for i, (_, _, color) in enumerate(rows):
+        y = top + i * line_h
+        draw.rectangle([legend_x, y + 3, legend_x + 7, y + 10], fill=color)
+        draw.text((legend_x + 15, y), legend_texts[i], font=text_font, fill=(0, 0, 0))
+    draw.text((legend_x + 1, top + len(rows) * line_h), total_text, font=text_font, fill=(0, 0, 0))
+    return _png_bytes(img)
+
+
+def _bar_step(peak: int) -> int:
+    """纵轴刻度步长：旧版样本里 26->2、35->5、20->2、12->1，刻度数不超过 15。"""
+    step = 1
+    for exp in range(0, 7):
+        for base in (1, 2, 5):
+            step = base * 10 ** exp
+            if (peak + step - 1) // step <= 15:
+                return step
+    return step
+
+
+def stacked_bar_chart(title: str, rows) -> bytes:
+    """旧版 2.1.x 的 500x400 竖向堆叠柱图。
+
+    rows: [(name, high, middle, low)]，与表格行同序。
+    """
+    Image, ImageDraw, ImageFont = _pillow()
+    W, H = 500, 400
+    left, right, top, bottom = 75, 425, 40, 320
+    img = Image.new("RGB", (W, H), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    title_font = _chart_font(ImageFont, 15, bold=True)
+    font = _chart_font(ImageFont, 12)
+
+    draw.text((W // 2, 0), title, font=title_font, fill=(0, 0, 0), anchor="ma")
+
+    peaks = [sum(int(v or 0) for v in row[1:4]) for row in rows]
+    peak = max(peaks) if peaks and max(peaks) > 0 else 1
+    step = _bar_step(peak)
+    top_val = ((peak + step - 1) // step) * step or step
+    scale = (bottom - top) / top_val
+
+    # 网格线（在柱体下层）与纵轴刻度
+    for i in range(0, top_val + 1, step):
+        y = round(bottom - i * scale)
+        draw.line([71, y, right, y], fill=CHART_GRID)
+    draw.line([left, top, left, bottom], fill=CHART_GRID)
+    for i in range(0, top_val + 1, step):
+        y = round(bottom - i * scale)
+        draw.text((70, y), str(i), font=font, fill=(0, 0, 0), anchor="rm")
+
+    # 柱体：低在底，中居中，高在顶；有空间就在段内写数值
+    n = len(rows)
+    pitch = (right - left) / n
+    bar_w = max(2, int(round(pitch * 0.6)))
+    for i, row in enumerate(rows):
+        name = row[0]
+        centre = left + pitch * (i + 0.5)
+        x0 = int(round(centre - bar_w / 2))
+        y = float(bottom)
+        for val, color in ((row[3], CHART_GREEN), (row[2], CHART_YELLOW), (row[1], CHART_RED)):
+            val = int(val or 0)
+            if val <= 0:
+                continue
+            h = val * scale
+            y2 = y - h
+            draw.rectangle([x0, round(y2), x0 + bar_w - 1, round(y) - 1], fill=color)
+            if h >= 12:
+                draw.text((centre, round((y + y2) / 2)), str(val), font=font,
+                          fill=(0, 0, 0), anchor="mm")
+            y = y2
+
+    # 纵轴标题（竖排）
+    lab = Image.new("RGBA", (140, 24), (0, 0, 0, 0))
+    ImageDraw.Draw(lab).text((0, 0), "风险数(个)", font=font, fill=(0, 0, 0))
+    lab = lab.crop(lab.getbbox()).rotate(90, expand=True)
+    img.paste(lab, (24 - lab.width // 2, (top + bottom) // 2 - lab.height // 2), lab)
+
+    # 横轴分类名：顺时针斜 45 度，起点在柱中心下方
+    for i, row in enumerate(rows):
+        name = str(row[0])
+        centre = left + pitch * (i + 0.5)
+        tmp = Image.new("RGBA", (int(draw.textlength(name, font=font)) + 4, 18), (0, 0, 0, 0))
+        ImageDraw.Draw(tmp).text((2, 1), name, font=font, fill=(0, 0, 0))
+        tmp = tmp.crop(tmp.getbbox())
+        rot = tmp.rotate(-45, expand=True, resample=Image.BICUBIC)
+        img.paste(rot, (int(centre - 8), 326), rot)
+
+    # 图例
+    leg_font = _chart_font(ImageFont, 14)
+    for i, (lab_text, col) in enumerate((("高", CHART_RED), ("中", CHART_YELLOW), ("低", CHART_GREEN))):
+        y = 167 + i * 20
+        draw.rectangle([443, y, 452, y + 9], fill=col)
+        draw.text((461, y + 5), lab_text, font=leg_font, fill=(0, 0, 0), anchor="lm")
+
+    return _png_bytes(img)
 
 # --------------------------------------------------------------------------
 # 文字/图标映射
@@ -365,13 +462,17 @@ def build_index(idx: dict, where: str):
     # ---------------- 1.2 风险分布 ----------------
     by_host = risk.get("riskDistributionByHost") or {}
     by_vuln = risk.get("riskDistributionByVuln") or {}
-    host_chart = single_bar_png([("high", by_host.get("high", 0), "high"),
-                                 ("middle", by_host.get("middle", 0), "middle"),
-                                 ("low", by_host.get("low", 0), "low"),
-                                 ("safe", by_host.get("safe", 0), "safe")])
-    vuln_chart = single_bar_png([("high", by_vuln.get("high", 0), "high"),
-                                 ("middle", by_vuln.get("middle", 0), "middle"),
-                                 ("low", by_vuln.get("low", 0), "low")])
+    host_items = [("非常危险", by_host.get("high", 0), CHART_RED),
+                  ("比较危险", by_host.get("middle", 0), CHART_YELLOW),
+                  ("比较安全", by_host.get("low", 0), CHART_BLUE),
+                  ("非常安全", by_host.get("safe", 0), CHART_GREEN)]
+    host_chart = pie_chart("主机风险等级分布", host_items,
+                           sum(int(c or 0) for _, c, _ in host_items), "个主机")
+    vuln_items = [("高", by_vuln.get("high", 0), CHART_RED),
+                  ("中", by_vuln.get("middle", 0), CHART_YELLOW),
+                  ("低", by_vuln.get("low", 0), CHART_GREEN)]
+    vuln_chart = pie_chart("漏洞高中低风险分布", vuln_items,
+                           sum(int(c or 0) for _, c, _ in vuln_items), "个漏洞")
     name_host_chart, name_vuln_chart = md5_name(host_chart), md5_name(vuln_chart)
     images[f"reportfiles/images/{name_host_chart}"] = host_chart
     images[f"reportfiles/images/{name_vuln_chart}"] = vuln_chart
@@ -383,7 +484,11 @@ def build_index(idx: dict, where: str):
     if asset_cats:
         os_rows = asset_cats[0].get("data") or []
     os_total = sum(int(r.get("count") or 0) for r in os_rows) or total_hosts
-    pie = pie_png([(r.get("title", ""), r.get("count", 0)) for r in os_rows])
+    os_palette = (CHART_RED, CHART_YELLOW, CHART_PALE, CHART_BLUE, CHART_GREEN)
+    os_items = [(str(r.get("title", "")), int(r.get("count") or 0),
+                 os_palette[i % len(os_palette)]) for i, r in enumerate(os_rows)]
+    pie = pie_chart("操作系统分布", os_items, os_total, "个",
+                    cx=150, legend_x=280, legend_top=130)
     name_pie = md5_name(pie)
     images[f"reportfiles/images/{name_pie}"] = pie
     body = []
@@ -400,7 +505,10 @@ def build_index(idx: dict, where: str):
     chunks = []
     for idx_cat, cat in enumerate(vulrisk.get("riskCategories") or []):
         rows = cat.get("data") or []
-        chart = stacked_bar_png([(r.get("name", ""), r) for r in rows])
+        chart = stacked_bar_chart(
+            f'高中低风险分布（{cat.get("name", "")}）',
+            [(r.get("name", ""), r.get("high", 0), r.get("middle", 0), r.get("low", 0))
+             for r in rows])
         cname = md5_name(chart)
         images[f"reportfiles/images/{cname}"] = chart
         body = []
