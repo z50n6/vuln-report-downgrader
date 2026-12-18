@@ -1,11 +1,13 @@
 # vuln-report-downgrader
 
-将漏洞扫描器 V6.0R04 系列**新版**（F04 及之后）导出的 zip-html 报告，降级为**旧版**（F03）
+将绿盟科技 RSAS（远程安全评估系统）V6.0R04 系列**新版**（F04 及之后）导出的 zip-html 报告，降级为**旧版**（F03）
 zip-html 报告格式。转换产物可上传至仅接受旧格式的漏洞碰撞平台。
 
 纯 Python 标准库实现，离线运行，不写入、不修改源报告。
 
 ## 1. 支持的格式版本
+
+绿盟 RSAS 在 V6.0R04 系列中更换过 HTML 报告的导出方式，形成两代格式：
 
 | | 版本 | 报告形态 | 判别特征 |
 |---|---|---|---|
@@ -38,7 +40,7 @@ python verify.py  <旧版报告.zip> <转换产物.zip>
 | 参数 | 说明 |
 |---|---|
 | `source` | 新版报告 `.zip`，或已解压目录（根目录须含 `index.html`） |
-| `--out` | 输出目录，默认 `./out` |
+| `--out` | 输出目录，默认 `<脚本目录>/vulnreports` |
 | `--name` | 输出名，默认取源文件名去掉 `_html.zip` |
 | `--check` | 仅解析并自检，不写盘 |
 
@@ -46,13 +48,13 @@ python verify.py  <旧版报告.zip> <转换产物.zip>
 
 ```bash
 # 转换
-python convert.py report.zip --out out
+python convert.py report.zip
 
 # 转换前校验输入可解析
 python convert.py report.zip --check
 
 # 与同批旧版报告逐项比对
-python verify.py legacy.zip out/report_html.zip
+python verify.py legacy.zip vulnreports/report_html.zip
 ```
 
 ### 3.2 退出码
@@ -67,7 +69,7 @@ python verify.py legacy.zip out/report_html.zip
 同时产出目录树与同名 zip，二者内容一致：
 
 ```
-out/
+vulnreports/
 ├── <name>/                 # 目录树
 │   ├── index.html
 │   ├── host/

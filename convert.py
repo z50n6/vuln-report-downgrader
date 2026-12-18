@@ -1493,7 +1493,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="漏扫报告降级器：把新版 zip-html 报告转换成旧版 zip-html 格式")
     parser.add_argument("source", help="新版本报告 .zip 或已解压目录")
-    parser.add_argument("--out", default="out", help="输出目录（默认 ./out）")
+    parser.add_argument("--out", default=str(HERE / "vulnreports"), help="输出目录（默认 <脚本目录>/vulnreports）")
     parser.add_argument("--name", default=None,
                         help="输出名（默认取源文件名去掉 _html.zip）")
     parser.add_argument("--check", action="store_true",
