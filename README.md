@@ -35,6 +35,7 @@ unzip -p report.zip index.html | grep -c "window.data"   # 0 = 旧版，非 0 = 
 ```bash
 python convert.py <新版报告.zip|目录> [--out 输出目录] [--name 输出名] [--check]
 python verify.py  <旧版报告.zip> <转换产物.zip>
+python verify_data.py <新版报告.zip> <转换产物.zip> [--verbose]
 ```
 
 | 参数 | 说明 |
@@ -63,6 +64,7 @@ python verify.py legacy.zip vulnreports/report_html.zip
 |---|---|---|
 | `convert.py` | 转换成功 / 自检通过 | `2`：输入不存在、解析失败、自检不通过 |
 | `verify.py` | 结构与文件清单一致 | `1`：存在结构差异 |
+| `verify_data.py` | 漏洞数量、顺序与字段取值一致 | `1`：有数据差异（逐条打印位置） |
 
 ### 3.3 输出布局
 
@@ -186,6 +188,21 @@ DOM 结构差异 0 条，判定"结构一致"。
 中部分主机无漏洞、两次扫描的主机集合与漏洞集合也有增删），按块级差异列出。该次复验修正了
 一处对齐规则：2.1 "NF已防护"列的 `<li>` 占位仅在漏洞 `vul_confirmed` 为 false 时带
 `id="vul_not_support_exp"`，已确认的漏洞是 `<li >-</li>`，与旧版一致。
+
+### 6.1 数据校验（verify_data.py）
+
+`verify.py` 只比对结构与文件清单，数量与字段取值由 `verify_data.py` 独立重算后逐条断言。
+它不 import `convert.py` 的取值代码，而是直接读新版 `window.data` 与产物的 DOM 文本对照：
+
+- 主机页 2.1 漏洞概况：条数、等级/名称、`onclick` 里的漏洞 id、`vul_confirmed`；
+- 主机页 2.2 漏洞详情：逐字段文本（详细描述、解决办法、威胁分值、危险插件、发现日期、编号七行）；
+- `index.html` 3.1 主机列表：每台主机的 IP、主机名、操作系统、高/中/低/总计、风险值、等级图标与链接，以及合计行；
+- `index.html` 4.1 漏洞分布：漏洞顺序、名称、受影响主机数与清单、占比、出现次数、展开行全部字段；
+- `index.html` 2.1.x 六张风险类别统计表（每行取值与合计行）、1.3.1 操作系统分布表（数量与占比）；
+- 交叉对账：`4.1` 各漏洞出现次数合计 == `3.1` 总计列合计，各等级列合计也一致。
+
+用法：`python verify_data.py <新版报告.zip> <转换产物.zip>`。实测 46 台主机 / 751 条漏洞记录 /
+122 条漏洞分布 / 327 个文件，15246 项断言全部通过，退出码 0。
 
 ## 7. 已知限制
 

@@ -620,12 +620,13 @@ def build_index(idx: dict, where: str):
                 "points": item.get("severity_points"),
                 "dangerous": item.get("is_dangerous"),
                 "date": item.get("date_found") or item.get("date_recorded") or "",
-                "cve": item.get("cve_id") or "",
-                "cnnvd": item.get("cnnvd") or item.get("cnvd") or "",
-                "cncve": item.get("cncve") or "",
-                "cvss": item.get("cvss") or "",
+                "ids": {},
                 "count": 0,
             }
+            for label_row, raw_row, _url_row in ID_ROWS:
+                value_row = str(raw_row(item) or "").strip()
+                if value_row:
+                    rec["ids"][label_row] = value_row
         for host_ip in split_hosts(item.get("target")):
             if host_ip not in rec["hosts"]:
                 rec["hosts"].append(host_ip)
@@ -642,29 +643,30 @@ def build_index(idx: dict, where: str):
         host_links += (f'<a href="vulnHtml/{esc(rec["vul_id"])}.html" target="_blank">'
                        f'点击查看详情</a>;&nbsp')
         detail_rows = [
-            ('even', '详细描述', esc("\n\n".join(rec["desc"]) if isinstance(rec["desc"], list)
-                                    else rec["desc"])),
-            ('odd', '解决办法', esc("\n".join(rec["solution"]) if isinstance(rec["solution"], list)
-                                   else rec["solution"])),
-            ('even', '威胁分值', esc(rec["points"] if rec["points"] is not None else "")),
-            ('odd', '危险插件', "是" if str(rec["dangerous"]).lower() in ("1", "true", "yes") else "否"),
-            ('even', '发现日期', esc(rec["date"])),
+            ('详细描述', esc("\n\n".join(rec["desc"]) if isinstance(rec["desc"], list)
+                             else rec["desc"])),
+            ('解决办法', esc("\n".join(rec["solution"]) if isinstance(rec["solution"], list)
+                             else rec["solution"])),
+            ('威胁分值', esc(rec["points"] if rec["points"] is not None else "")),
+            ('危险插件', "是" if str(rec["dangerous"]).lower() in ("1", "true", "yes") else "否"),
+            ('发现日期', esc(rec["date"])),
         ]
-        if rec["cve"]:
-            detail_rows.append(('odd', 'CVE编号',
-                                f'<a target="_blank" href="http://cve.mitre.org/cgi-bin/cvename.cgi?name={esc(rec["cve"])}">{esc(rec["cve"])}</a></a>'))
-        if rec["cnnvd"]:
-            detail_rows.append(('even', 'CNNVD编号',
-                                f'<a target="_blank" href="https://www.cnnvd.org.cn/home/globalSearch?keyword={esc(rec["cnnvd"])}">{esc(rec["cnnvd"])}</a>'))
-        if rec["cncve"]:
-            detail_rows.append(('odd', 'CNCVE编号', esc(rec["cncve"])))
-        if rec["cvss"]:
-            detail_rows.append(('even', 'CVSS评分', esc(rec["cvss"])))
+        for label, _raw, url in ID_ROWS:          # 与 2.2 同一张表：七个编号行、有值才出、顺序一致
+            val = rec["ids"].get(label)
+            if not val:
+                continue
+            if url:
+                link = f'<a target="_blank" href="{esc(url.format(val))}">{esc(val)}</a>'
+                if label == "CVE编号":
+                    link += "</a>"                # 旧版 4.1 的 CVE 链接末尾多一个 </a>，照抄
+                detail_rows.append((label, link))
+            else:
+                detail_rows.append((label, esc(val)))
         detail_html = "".join(
-            f'\n    <tr class="{cls2}">\n'
+            f'\n    <tr class="{"even" if i % 2 == 0 else "odd"}">\n'
             f'        <th>{label}</th>\n'
             f'        <td>{value}</td>\n'
-            f'    </tr>\n    ' for cls2, label, value in detail_rows)
+            f'    </tr>\n    ' for i, (label, value) in enumerate(detail_rows))
         outline.append(TPL_INDEX_41_ROW.format(
             cls=cls, seq=idx_row + 1, idx=idx_row + 1, level=level,
             icon=VUL_ICON[level], color=VUL_COLOR[level],
