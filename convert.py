@@ -22,11 +22,10 @@ import io
 import json
 import math
 import os
+import posixpath
 import re
-import struct
 import sys
 import zipfile
-import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -177,12 +176,24 @@ def _pillow():
 
 
 def _chart_font(font_mod, size: int, bold: bool = False):
-    font_path = (Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-                 / ("simhei.ttf" if bold else "simsun.ttc"))
-    try:
-        return font_mod.truetype(str(font_path), size)
-    except OSError as exc:
-        raise ConvertError(f"图表生成 @ 加载字体: 读取 {font_path} 失败: {exc}") from exc
+    """图表字体：Windows 用 simhei/simsun 对齐旧版出图；别的系统退回本机常见 CJK 字体。"""
+    win = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    candidates = [win / ("simhei.ttf" if bold else "simsun.ttc")]
+    candidates += [Path(p) for p in (
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    )]
+    for font_path in candidates:
+        try:
+            return font_mod.truetype(str(font_path), size)
+        except OSError:
+            continue
+    raise ConvertError(
+        "图表生成 @ 加载字体: 找不到可用中文字体（Windows 的 simhei.ttf/simsun.ttc，"
+        "或 Linux/macOS 的常见 CJK 字体）")
 
 
 def _png_bytes(img) -> bytes:
@@ -301,6 +312,9 @@ def stacked_bar_chart(title: str, rows) -> bytes:
     font = _chart_font(ImageFont, 12)
 
     draw.text((W // 2, 0), title, font=title_font, fill=(0, 0, 0), anchor="ma")
+
+    if not rows:  # 空类别：只出标题的空白图，避免除零
+        return _png_bytes(img)
 
     peaks = [sum(int(v or 0) for v in row[1:4]) for row in rows]
     peak = max(peaks) if peaks and max(peaks) > 0 else 1
@@ -1594,6 +1608,15 @@ def selftest(files: dict) -> None:
     for name, text in html.items():
         if name.startswith("host/") and 'id="vuln_list"' in text and 'id="vul_detail"' not in text:
             raise ConvertError(f"{name} @ 自检: 有漏洞列表却没有漏洞明细表")
+    for name, text in html.items():
+        base = name.rsplit("/", 1)[0] if "/" in name else ""
+        for m in re.finditer(r'''(?:src|href)\s*=\s*["']([^"']+)["']''', text):
+            url = m.group(1).split("#")[0].split("?")[0]
+            if not url or url.startswith(("/", "http", "javascript", "mailto")):
+                continue
+            rel = posixpath.normpath(posixpath.join(base, url) if base else url)
+            if rel not in files:
+                raise ConvertError(f"{name} @ 自检: 引用了不存在的资源 {url}")
     print("自检通过")
 
 
@@ -1615,11 +1638,11 @@ def main(argv=None) -> int:
     name = args.name or re.sub(r"(_html)?\.zip$", "", source.name)
     try:
         files, stats = convert(source)
+        selftest(files)
     except ConvertError as exc:
         print(f"[转换失败] {exc}", file=sys.stderr)
         return 2
 
-    selftest(files)
     print(f"主机页 {stats['hosts']} 个，漏洞 {stats['vulns']} 条，"
           f"产出文件 {stats['files']} 个")
     if args.check:

@@ -26,7 +26,7 @@ unzip -p report.zip index.html | grep -c "window.data"   # 0 = 旧版，非 0 = 
 
 - Python 3.9 及以上
 - Pillow（`pip install pillow`），仅图表 PNG 重绘用
-- Windows / Linux / macOS 均可
+- Windows / Linux / macOS 均可（图表字体：Windows 用 SimHei/SimSun；其他系统自动回退常见 CJK 字体）
 
 ## 3. 使用
 
@@ -91,13 +91,14 @@ vulnreports/
 
 ### 3.5 产物自检
 
-`convert.py` 在写盘前对产物做五项校验，任一不通过即报错退出，避免输出残缺报告：
+`convert.py` 在写盘前对产物做六项校验，任一不通过即报错退出，避免输出残缺报告：
 
 1. 图片引用不存在双扩展名（`*.png.png`）
 2. 4.1 漏洞行出现多主机拼进单个 `href`
 3. 引用了产物中不存在的 `vulnHtml/*.html`
 4. 4.1 展开行 `id="table_4_1_<n>"` 不连续
 5. 存在 `id="vuln_list"` 却缺少 `id="vul_detail"`
+6. HTML 里相对 `src`/`href` 引用的资源（图片、样式、脚本）在产物中不存在
 
 ## 4. 工作原理
 
