@@ -818,7 +818,7 @@ def build_host(data: dict, where: str) -> tuple:
                 li_attr=li_attr, vul_id=esc(vul.get("vul_id", "")), port=esc(port),
                 icon=VUL_ICON[lvl], level=lvl, sid=esc(sid),
                 name=esc(vul_text(vul, "i18n_name")), detail=detail))
-            guard.append(TPL_HOST_GUARD_LI)
+            guard.append(TPL_HOST_GUARD_LI if not vul.get("vul_confirmed") else TPL_HOST_GUARD_LI_PLAIN)
         group_html.append(TPL_HOST_21_ROW.format(
             cls=cls, attr=attr, port=esc(port), proto=esc(proto), svc=esc(svc),
             items="".join(items), guard="".join(guard)))
@@ -1316,6 +1316,9 @@ TPL_HOST_VUL_LI = '''
                             '''
 TPL_HOST_GUARD_LI = '''
                             <li id="vul_not_support_exp">-</li>
+                            '''
+TPL_HOST_GUARD_LI_PLAIN = '''
+                            <li >-</li>
                             '''
 
 TPL_HOST_21_TAIL = '''
